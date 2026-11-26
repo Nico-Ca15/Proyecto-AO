@@ -3,6 +3,8 @@ import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/1
 import { getDatabase, ref, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { CATEGORIES, ALPHABET, normalize, validWord, errors, finished, roundWinner } from "./game.js";
+import { chooseObjective } from "./discovery.js";
+import { startRace, renderRace } from "./discovery-ui.js";
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -98,7 +100,7 @@ $("join").onclick = async () => {
 
     current.players[uid] = { name, score: 0 };
     current.order.push(uid);
-    current.phase = "category";
+    current.phase = "choose-game";
     return current;
   }, { applyLocally: false });
 
@@ -145,6 +147,20 @@ function render() {
   const title = `<div class="stage-label">RONDA ${room.round} ${room.category ? ` · ${escapeHTML(room.category.toUpperCase())}` : ""}</div>`;
   if (room.phase === "waiting") {
     content.innerHTML = `<div class="panel center">${title}<h2>Esperando a tu compañero<span class="spark">.</span></h2><p>Comparte el código de sala para que se una a la partida.</p><div class="loading">✳ &nbsp;La diversión está por comenzar</div></div>`;
+  } else if (room.phase === "choose-game") {
+    const host = room.order[0];
+    content.innerHTML = `<div class="panel center"><div class="stage-label">LOS DOS ESTÁN EN LA SALA</div><h2>¿A qué jugamos?</h2><p>${host === uid ? "Elige el juego para comenzar la partida." : `${escapeHTML(room.players[host].name)} está eligiendo el juego.`}</p>${host === uid ? '<div class="game-choices"><button class="game-choice" data-game="hangman"><span>✏️</span><strong>Ahorcado</strong><small>Propón una palabra y adivina la de tu rival.</small></button><button class="game-choice" data-game="discovery"><span>🧪</span><strong>Carrera de descubrimientos</strong><small>Combina elementos y encuentra el objetivo primero.</small></button></div>' : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
+    content.querySelectorAll("[data-game]").forEach(button => button.onclick = () => {
+      const game = button.dataset.game, target = chooseObjective(), now = Date.now();
+      transact(current => {
+        if (current?.phase !== "choose-game" || current.order[0] !== uid) return;
+        if (game === "discovery") startRace(current, target, now);
+        else { current.game = "hangman"; current.phase = "category"; }
+        return current;
+      });
+    });
+  } else if (room.phase === "discovery-playing" || room.phase === "discovery-results") {
+    renderRace({ room, uid, content, transact, toast });
   } else if (room.phase === "category") {
     content.innerHTML = `<div class="panel center">${title}<h2>${chooser === uid ? "Elige una categoría." : "Es turno de tu compañero."}</h2><p>${chooser === uid ? "Las dos palabras de esta ronda deberán pertenecer a la categoría que elijas." : `${escapeHTML(room.players[chooser].name)} está eligiendo la categoría de esta ronda.`}</p>${chooser === uid ? `<div class="categories">${CATEGORIES.map(c => `<button class="category" data-category="${escapeHTML(c)}">${escapeHTML(c)} ↗</button>`).join("")}</div>` : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
     content.querySelectorAll("[data-category]").forEach(button => button.onclick = () => transact(current => {

@@ -2,6 +2,14 @@
 
 Un ahorcado para dos: elijan una categoría, propongan una palabra para el otro y compitan por cometer menos errores. Las rondas son ilimitadas y quien gane cada ronda suma un punto.
 
+## Carrera de descubrimientos
+
+Al entrar el segundo jugador, quien creó la sala elige entre ahorcado y carrera. En la carrera ambos parten de Agua, Fuego, Tierra y Aire y combinan dos elementos para descubrir otros. El primero que encuentre el objetivo gana un punto. Hay más de 200 recetas y objetivos alcanzables de varias etapas; el orden de los ingredientes no importa.
+
+Al avanzar a la siguiente ronda se reinicia la colección de cada jugador, pero se conserva el marcador. Hay una pista opcional, rendición individual y una votación para saltar un objetivo sin puntos. Los objetivos no se repiten hasta agotar los disponibles. El tiempo mostrado se calcula con los relojes de los dispositivos y es orientativo.
+
+El creador elige el juego al empezar una sala; para cambiar de juego hay que finalizar y crear otra. Como el ahorcado, la carrera está pensada para partidas amistosas: las recetas y los descubrimientos se pueden inspeccionar en el navegador.
+
 ## Reglas
 
 - El turno de elegir categoría alterna en cada ronda.
