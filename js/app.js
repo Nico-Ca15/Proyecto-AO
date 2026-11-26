@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, onValue, runTransaction, set, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { CATEGORIES, ALPHABET, normalize, validWord, errors, finished, roundWinner } from "./game.js";
 import { chooseObjective, DIFFICULTIES } from "./discovery.js";
@@ -9,6 +9,7 @@ import { LEVELS, createDuel, prepareBomb } from "./bomb.js";
 import { renderBomb, stopBombTimer } from "./bomb-ui.js";
 import { startImperio } from "./imperio.js";
 import { renderImperio } from "./imperio-ui.js";
+import { renderDartsReady, startDarts, stopDarts } from "./darts-ui.js";
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -51,6 +52,7 @@ function watchRoom(roomCode) {
   code = roomCode;
   if (unsubscribe) unsubscribe();
   unsubscribe = onValue(ref(db, `rooms/${code}`), snapshot => {
+    const previous = room;
     room = snapshot.val();
     if (!room || !room.players?.[uid]) {
       localStorage.removeItem("entre-letras-room");
@@ -60,11 +62,15 @@ function watchRoom(roomCode) {
     }
     $("home").classList.add("hidden");
     $("room").classList.remove("hidden");
+    if (previous?.phase === "darts-playing" && (room.phase !== "darts-playing" || previous.darts?.session !== room.darts?.session)) stopDarts();
+    // Los estados e inputs llegan muchas veces por segundo: no reconstruir el canvas.
+    if (previous?.phase === "darts-playing" && room.phase === "darts-playing" && previous.darts?.session === room.darts?.session) return;
     render();
   }, explainError);
 }
 function showHome() {
   stopBombTimer();
+  stopDarts();
   if (unsubscribe) unsubscribe();
   unsubscribe = null; code = null; room = null;
   $("room").classList.add("hidden");
@@ -125,10 +131,12 @@ $("copy-code").onclick = async () => {
 };
 $("end").onclick = async () => {
   if (!confirm("¿Quieres finalizar la partida para los dos jugadores?")) return;
-  await transact(current => {
+  if (room?.phase === "darts-playing") stopDarts();
+  const ok = await transact(current => {
     if (!current?.players?.[uid] || current.phase === "ended") return;
     current.phase = "ended"; current.endedBy = uid; return current;
   });
+  if (!ok && room?.phase === "darts-playing") render();
 };
 function scoreboard() {
   const ids = room.order;
@@ -147,7 +155,7 @@ function gallows(count) {
 function render() {
   if (!room.phase.startsWith("bomb-")) stopBombTimer();
   scoreboard();
-  $("scoreboard").classList.toggle("hidden", room.game === "imperio");
+  $("scoreboard").classList.toggle("hidden", room.game === "imperio" || room.game === "darts");
   $("copy-code").textContent = code;
   $("end").classList.toggle("hidden", room.phase === "ended" || room.phase === "imperio-results");
   const content = $("game-content");
@@ -158,18 +166,35 @@ function render() {
     content.innerHTML = `<div class="panel center">${title}<h2>Esperando a tu compañero<span class="spark">.</span></h2><p>Comparte el código de sala para que se una a la partida.</p><div class="loading">✳ &nbsp;La diversión está por comenzar</div></div>`;
   } else if (room.phase === "choose-game") {
     const host = room.order[0];
-    content.innerHTML = `<div class="panel center"><div class="stage-label">LOS DOS ESTÁN EN LA SALA</div><h2>¿A qué jugamos?</h2><p>${host === uid ? "Elige el juego para comenzar la partida." : `${escapeHTML(room.players[host].name)} está eligiendo el juego.`}</p>${host === uid ? '<div class="game-choices"><button class="game-choice" data-game="hangman"><span>✏️</span><strong>Ahorcado</strong><small>Propón una palabra y adivina la de tu rival.</small></button><button class="game-choice" data-game="discovery"><span>🧪</span><strong>Carrera de descubrimientos</strong><small>Combina elementos y encuentra el objetivo primero.</small></button><button class="game-choice" data-game="bomb"><span>💣</span><strong>Duelo de bombas</strong><small>Desactiva los módulos antes que tu rival.</small></button><button class="game-choice" data-game="imperio"><span>🇨🇴</span><strong>Imperio Colombiano</strong><small>Compra, negocia y construye tu imperio.</small></button></div>' : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
+    content.innerHTML = `<div class="panel center"><div class="stage-label">LOS DOS ESTÁN EN LA SALA</div><h2>¿A qué jugamos?</h2><p>${host === uid ? "Elige el juego para comenzar la partida." : `${escapeHTML(room.players[host].name)} está eligiendo el juego.`}</p>${host === uid ? '<div class="game-choices"><button class="game-choice" data-game="hangman"><span>✏️</span><strong>Ahorcado</strong><small>Propón una palabra y adivina la de tu rival.</small></button><button class="game-choice" data-game="discovery"><span>🧪</span><strong>Carrera de descubrimientos</strong><small>Combina elementos y encuentra el objetivo primero.</small></button><button class="game-choice" data-game="bomb"><span>💣</span><strong>Duelo de bombas</strong><small>Desactiva los módulos antes que tu rival.</small></button><button class="game-choice" data-game="imperio"><span>🇨🇴</span><strong>Imperio Colombiano</strong><small>Compra, negocia y construye tu imperio.</small></button><button class="game-choice" data-game="darts"><span>🎯</span><strong>Duelo de dardos</strong><small>Apunta, esquiva y recupera tu dardo.</small></button></div>' : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
     content.querySelectorAll("[data-game]").forEach(button => button.onclick = () => {
       const game = button.dataset.game;
       transact(current => {
         if (current?.phase !== "choose-game" || current.order[0] !== uid) return;
-        if (game === "imperio") { current.game = "imperio"; current.phase = "imperio-setup"; }
+        if (game === "darts") { current.game = "darts"; current.phase = "darts-setup"; }
+        else if (game === "imperio") { current.game = "imperio"; current.phase = "imperio-setup"; }
         else if (game === "bomb") { current.game = "bomb"; current.phase = "bomb-setup"; }
         else if (game === "discovery") { current.game = "discovery"; current.phase = "discovery-setup"; }
         else { current.game = "hangman"; current.phase = "category"; }
         return current;
       });
     });
+  } else if (room.phase === "darts-setup") {
+    const host = room.order[0];
+    content.innerHTML = `<div class="panel center"><div class="stage-label">DUELO DE DARDOS</div><h2>Prepara el duelo.</h2><p>${host === uid ? "Configura la puntuación y los potenciadores." : `${escapeHTML(room.players[host].name)} está preparando la arena.`}</p>${host === uid ? '<form id="darts-setup-form" class="darts-setup"><label>PUNTOS PARA GANAR<select id="darts-target"><option value="5">5 puntos</option><option value="10">10 puntos</option><option value="0">Sin límite</option></select></label><label>POTENCIADORES<select id="darts-powers"><option value="yes">Activados</option><option value="no">Desactivados</option></select></label><button class="button primary">Continuar →</button></form>' : '<div class="loading">✳ &nbsp;Esperando configuración…</div>'}</div>`;
+    const form = $("darts-setup-form");
+    if (form) form.onsubmit = event => {
+      event.preventDefault();
+      const target = Number($("darts-target").value), powerups = $("darts-powers").value === "yes";
+      transact(current => {
+        if (current?.phase !== "darts-setup" || current.order[0] !== uid || ![0, 5, 10].includes(target)) return;
+        current.darts = { target, powerups }; current.phase = "darts-ready"; return current;
+      });
+    };
+  } else if (room.phase === "darts-ready") {
+    renderDartsReady({ room, uid, content, transact, clock });
+  } else if (room.phase === "darts-playing") {
+    startDarts({ room, uid, content, transact, clock, db, code, toast, dbApi: { ref, onValue, runTransaction, set, remove, onDisconnect, serverTimestamp } });
   } else if (room.phase === "imperio-setup") {
     const host = room.order[0];
     content.innerHTML = `<div class="panel center"><div class="stage-label">IMPERIO COLOMBIANO</div><h2>Elige cómo jugar.</h2><p>${host === uid ? "Elige una partida clásica o limita el número total de turnos de ambos jugadores." : `${escapeHTML(room.players[host].name)} está eligiendo la modalidad.`}</p>${host === uid ? '<div class="game-choices"><button class="game-choice" data-turns="0"><strong>Clásica</strong><small>Hasta la bancarrota de un jugador.</small></button><button class="game-choice" data-turns="20"><strong>20 turnos</strong><small>Gana quien tenga mayor patrimonio.</small></button><button class="game-choice" data-turns="40"><strong>40 turnos</strong><small>Una partida más larga por patrimonio.</small></button></div>' : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
@@ -252,7 +277,7 @@ function render() {
       return current;
     });
   } else if (room.phase === "ended") {
-    if (room.game === "imperio") {
+    if (room.game === "imperio" || room.game === "darts") {
       content.innerHTML = `<div class="panel center"><h2>Partida finalizada.</h2><p>${escapeHTML(room.players[room.endedBy]?.name || "Un jugador")} finalizó la partida anticipadamente. No se declara un ganador.</p><button id="home-button" class="button primary">Volver al inicio →</button></div>`;
       $("home-button").onclick = () => { localStorage.removeItem("entre-letras-room"); showHome(); };
       return;
@@ -294,11 +319,11 @@ if (Object.values(firebaseConfig).some(value => !value || value === "REEMPLAZAR"
     onValue(ref(db, ".info/serverTimeOffset"), snapshot => {
       const value = snapshot.val();
       serverOffset = typeof value === "number" ? value : null;
-      if (room?.phase?.startsWith("bomb-")) render();
+      if (room?.phase?.startsWith("bomb-") || room?.phase === "darts-ready") render();
     });
     onValue(ref(db, ".info/connected"), snapshot => {
       connected = snapshot.val() === true;
-      if (room?.phase?.startsWith("bomb-")) render();
+      if (room?.phase?.startsWith("bomb-") || room?.phase === "darts-ready") render();
     });
     const auth = getAuth(app);
     const credential = await signInAnonymously(auth);

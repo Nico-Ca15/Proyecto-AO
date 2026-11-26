@@ -24,6 +24,16 @@ El primero que complete sus módulos gana un punto. Al llegar al límite de erro
 
 El temporizador utiliza una hora límite compartida y la estimación de desfase de Firebase (`.info/serverTimeOffset`). La conexión y la latencia pueden afectar la precisión: el ganador es la primera victoria aceptada en la transacción, no necesariamente la primera pulsación física. El reloj y las reglas se ejecutan en el navegador, por lo que esta versión no es resistente a trampas ni garantiza un arbitraje autoritativo. No hay detección automática de abandono; si alguien sale, el otro puede finalizar la partida.
 
+## Duelo de dardos
+
+Juego de arena para dos computadores y teclado físico. El creador selecciona 5 puntos, 10 puntos o sin límite y decide si habrá potenciadores. Ambos eligen clase y confirman para comenzar. Controles: **W/S** avanzar o retroceder, **A/D** girar, **Espacio** disparar y **E** activar la habilidad. Al perder el foco de la ventana se sueltan las teclas y la partida se pausa.
+
+Cada jugador tiene un dardo. Si golpea una pared o cobertura queda allí y su propietario puede recogerlo acercándose. Un dardo abandonado durante 35 segundos vuelve automáticamente para evitar bloqueos. Un impacto sin protección da un punto y comienza una ronda con cuenta atrás. Explorador tiene un impulso; Guardián, un escudo temporal. Si se activan potenciadores aparecen periódicamente velocidad, recuperación del dardo o escudo. Al alcanzar el objetivo ambos pueden pedir revancha; para el modo sin límite se usa «Finalizar partida».
+
+El navegador del creador simula la partida y Firebase sincroniza controles, presencia y estados aproximadamente cada 120 ms. El invitado usa interpolación visual. **Es una primera versión para partidas amistosas**, no un servidor autoritativo: la latencia puede afectar los impactos y favorecer al anfitrión, y un participante puede manipular el juego. Si uno pierde conexión o deja de tener activa la ventana, ambos deben esperar a que regrese; la simulación se reanuda desde el último estado disponible. Si el anfitrión se recarga o desconecta abruptamente, se recupera desde la última instantánea publicada y pueden perderse unos instantes de partida. No hay cambio automático de anfitrión.
+
+Las actualizaciones en tiempo real producen más lecturas y escrituras en Realtime Database que los juegos por turnos; revisa los límites y costos de tu plan. La sala puede conservar datos temporales de la arena hasta que se elimine o se inicie una revancha. No requiere cambiar las reglas de Firebase existentes.
+
 ## Imperio Colombiano
 
 Juego de propiedades para dos, con tablero propio de 24 casillas inspirado en Colombia y dinero ficticio. El creador elige partida clásica (hasta una bancarrota) o un límite de 20 o 40 turnos **totales entre ambos**. Los lanzamientos adicionales por dobles forman parte del mismo turno.
