@@ -24,7 +24,23 @@ El primero que complete sus módulos gana un punto. Al llegar al límite de erro
 
 El temporizador utiliza una hora límite compartida y la estimación de desfase de Firebase (`.info/serverTimeOffset`). La conexión y la latencia pueden afectar la precisión: el ganador es la primera victoria aceptada en la transacción, no necesariamente la primera pulsación física. El reloj y las reglas se ejecutan en el navegador, por lo que esta versión no es resistente a trampas ni garantiza un arbitraje autoritativo. No hay detección automática de abandono; si alguien sale, el otro puede finalizar la partida.
 
-## Reglas
+## Imperio Colombiano
+
+Juego de propiedades para dos, con tablero propio de 24 casillas inspirado en Colombia y dinero ficticio. El creador elige partida clásica (hasta una bancarrota) o un límite de 20 o 40 turnos **totales entre ambos**. Los lanzamientos adicionales por dobles forman parte del mismo turno.
+
+La banca entrega $1.500.000 a cada jugador y paga $200.000 al cruzar la salida. Al caer en una propiedad libre se puede comprar o subastar. En la subasta los jugadores ofertan por turnos en múltiplos de $10.000; si nadie oferta, la propiedad queda libre. Transportes y servicios calculan el alquiler según la cantidad del mismo tipo que posee el propietario y, en los servicios, los dados.
+
+Los cinco grupos de propiedades tienen dos casillas. Un grupo completo y sin hipotecas cobra el doble de renta base sin construir. Se pueden comprar hasta cinco niveles por propiedad (el quinto representa un hotel), construyendo y vendiendo de manera equilibrada. Con 1–5 niveles la renta es 5, 10, 15, 20 o 30 veces la renta base. Una mejora se vende por la mitad de su costo. Para hipotecar un grupo, primero se venden todas sus construcciones; la hipoteca paga el 50 % del precio y cancelarla cuesta el 55 %. Una propiedad hipotecada no cobra renta.
+
+Una oferta puede incluir dinero y hasta una propiedad por cada lado; las propiedades deben estar libres de hipotecas y de construcciones en su grupo. El destinatario acepta o rechaza, y el proponente puede retirar la oferta. Las seis cartas de evento se sortean con reposición y producen cobros o pagos.
+
+Si falta dinero para pagar una deuda, el jugador puede vender mejoras o hipotecar activos. Solo puede declararse en bancarrota si incluso liquidando todo no alcanza para cubrirla. Cuando la deuda es con el otro jugador, este recibe el saldo, la mitad del costo de las mejoras y las propiedades, conservando sus hipotecas; con una deuda al banco, las propiedades regresan al banco.
+
+Para salir de detención se puede pagar $50.000 antes de lanzar o intentar dobles. Tras tres intentos fallidos se paga obligatoriamente y termina el movimiento de ese turno. Tres dobles seguidos llevan a detención. En una partida por turnos, al alcanzar el límite gana el mayor patrimonio: saldo más precio de compra de propiedades libres, mitad del precio de las hipotecadas y costo de construcciones. La finalización anticipada no declara ganador.
+
+Las acciones se aplican mediante transacciones y la sala se recupera al recargar con el mismo navegador. El juego no detecta automáticamente el abandono ni elimina salas antiguas. Los dados, eventos, reglas y saldos se procesan en los clientes: no se deben usar para apuestas reales ni para partidas donde haga falta protección contra trampas.
+
+## Reglas del ahorcado
 
 - El turno de elegir categoría alterna en cada ronda.
 - Cada jugador propone una palabra de 3 a 20 letras para su rival. La categoría se respeta por confianza.

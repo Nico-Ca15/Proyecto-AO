@@ -7,6 +7,8 @@ import { chooseObjective, DIFFICULTIES } from "./discovery.js";
 import { startRace, renderRace } from "./discovery-ui.js";
 import { LEVELS, createDuel, prepareBomb } from "./bomb.js";
 import { renderBomb, stopBombTimer } from "./bomb-ui.js";
+import { startImperio } from "./imperio.js";
+import { renderImperio } from "./imperio-ui.js";
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -145,8 +147,9 @@ function gallows(count) {
 function render() {
   if (!room.phase.startsWith("bomb-")) stopBombTimer();
   scoreboard();
+  $("scoreboard").classList.toggle("hidden", room.game === "imperio");
   $("copy-code").textContent = code;
-  $("end").classList.toggle("hidden", room.phase === "ended");
+  $("end").classList.toggle("hidden", room.phase === "ended" || room.phase === "imperio-results");
   const content = $("game-content");
   const other = room.order.find(id => id !== uid);
   const chooser = room.order[(room.round - 1) % 2];
@@ -155,17 +158,30 @@ function render() {
     content.innerHTML = `<div class="panel center">${title}<h2>Esperando a tu compañero<span class="spark">.</span></h2><p>Comparte el código de sala para que se una a la partida.</p><div class="loading">✳ &nbsp;La diversión está por comenzar</div></div>`;
   } else if (room.phase === "choose-game") {
     const host = room.order[0];
-    content.innerHTML = `<div class="panel center"><div class="stage-label">LOS DOS ESTÁN EN LA SALA</div><h2>¿A qué jugamos?</h2><p>${host === uid ? "Elige el juego para comenzar la partida." : `${escapeHTML(room.players[host].name)} está eligiendo el juego.`}</p>${host === uid ? '<div class="game-choices"><button class="game-choice" data-game="hangman"><span>✏️</span><strong>Ahorcado</strong><small>Propón una palabra y adivina la de tu rival.</small></button><button class="game-choice" data-game="discovery"><span>🧪</span><strong>Carrera de descubrimientos</strong><small>Combina elementos y encuentra el objetivo primero.</small></button><button class="game-choice" data-game="bomb"><span>💣</span><strong>Duelo de bombas</strong><small>Desactiva los módulos antes que tu rival.</small></button></div>' : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
+    content.innerHTML = `<div class="panel center"><div class="stage-label">LOS DOS ESTÁN EN LA SALA</div><h2>¿A qué jugamos?</h2><p>${host === uid ? "Elige el juego para comenzar la partida." : `${escapeHTML(room.players[host].name)} está eligiendo el juego.`}</p>${host === uid ? '<div class="game-choices"><button class="game-choice" data-game="hangman"><span>✏️</span><strong>Ahorcado</strong><small>Propón una palabra y adivina la de tu rival.</small></button><button class="game-choice" data-game="discovery"><span>🧪</span><strong>Carrera de descubrimientos</strong><small>Combina elementos y encuentra el objetivo primero.</small></button><button class="game-choice" data-game="bomb"><span>💣</span><strong>Duelo de bombas</strong><small>Desactiva los módulos antes que tu rival.</small></button><button class="game-choice" data-game="imperio"><span>🇨🇴</span><strong>Imperio Colombiano</strong><small>Compra, negocia y construye tu imperio.</small></button></div>' : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
     content.querySelectorAll("[data-game]").forEach(button => button.onclick = () => {
       const game = button.dataset.game;
       transact(current => {
         if (current?.phase !== "choose-game" || current.order[0] !== uid) return;
-        if (game === "bomb") { current.game = "bomb"; current.phase = "bomb-setup"; }
+        if (game === "imperio") { current.game = "imperio"; current.phase = "imperio-setup"; }
+        else if (game === "bomb") { current.game = "bomb"; current.phase = "bomb-setup"; }
         else if (game === "discovery") { current.game = "discovery"; current.phase = "discovery-setup"; }
         else { current.game = "hangman"; current.phase = "category"; }
         return current;
       });
     });
+  } else if (room.phase === "imperio-setup") {
+    const host = room.order[0];
+    content.innerHTML = `<div class="panel center"><div class="stage-label">IMPERIO COLOMBIANO</div><h2>Elige cómo jugar.</h2><p>${host === uid ? "Elige una partida clásica o limita el número total de turnos de ambos jugadores." : `${escapeHTML(room.players[host].name)} está eligiendo la modalidad.`}</p>${host === uid ? '<div class="game-choices"><button class="game-choice" data-turns="0"><strong>Clásica</strong><small>Hasta la bancarrota de un jugador.</small></button><button class="game-choice" data-turns="20"><strong>20 turnos</strong><small>Gana quien tenga mayor patrimonio.</small></button><button class="game-choice" data-turns="40"><strong>40 turnos</strong><small>Una partida más larga por patrimonio.</small></button></div>' : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
+    content.querySelectorAll("[data-turns]").forEach(button => button.onclick = () => {
+      const turns = Number(button.dataset.turns);
+      transact(current => {
+        if (current?.phase !== "imperio-setup" || current.order[0] !== uid || ![0, 20, 40].includes(turns)) return;
+        startImperio(current, turns); return current;
+      });
+    });
+  } else if (["imperio-playing", "imperio-results"].includes(room.phase)) {
+    renderImperio({ room, uid, content, transact, toast, leave: () => { localStorage.removeItem("entre-letras-room"); showHome(); } });
   } else if (room.phase === "bomb-setup") {
     const host = room.order[0];
     content.innerHTML = `<div class="panel center"><div class="stage-label">DUELO DE BOMBAS</div><h2>Elige la dificultad.</h2><p>${host === uid ? "Ambos tendrán los mismos tipos de módulos y configuraciones diferentes." : `${escapeHTML(room.players[host].name)} está eligiendo la dificultad.`}</p>${host === uid ? `<div class="game-choices">${Object.entries(LEVELS).map(([id, level]) => `<button class="game-choice" data-bomb-level="${id}"><strong>${level.label}</strong><small>${level.count} módulos · ${level.seconds / 60} minutos · ${level.maxErrors} errores</small></button>`).join("")}</div>` : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
@@ -236,6 +252,11 @@ function render() {
       return current;
     });
   } else if (room.phase === "ended") {
+    if (room.game === "imperio") {
+      content.innerHTML = `<div class="panel center"><h2>Partida finalizada.</h2><p>${escapeHTML(room.players[room.endedBy]?.name || "Un jugador")} finalizó la partida anticipadamente. No se declara un ganador.</p><button id="home-button" class="button primary">Volver al inicio →</button></div>`;
+      $("home-button").onclick = () => { localStorage.removeItem("entre-letras-room"); showHome(); };
+      return;
+    }
     const [a,b] = room.order, difference = b ? (room.players[a].score || 0) - (room.players[b].score || 0) : 0;
     const winner = difference > 0 ? a : difference < 0 ? b : null;
     content.innerHTML = `<div class="panel center">${title}<h2>${winner ? `¡${escapeHTML(room.players[winner].name)} gana la partida!` : "La partida terminó en empate."}</h2><p>${escapeHTML(room.players[room.endedBy]?.name || "Un jugador")} finalizó la partida. Gracias por jugar juntos.</p><button id="home-button" class="button primary">Volver al inicio <span>→</span></button></div>`;
