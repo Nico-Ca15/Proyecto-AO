@@ -5,10 +5,14 @@ import { firebaseConfig } from "./firebase-config.js";
 import { CATEGORIES, ALPHABET, normalize, validWord, errors, finished, roundWinner } from "./game.js";
 import { chooseObjective, DIFFICULTIES } from "./discovery.js";
 import { startRace, renderRace } from "./discovery-ui.js";
+import { LEVELS, createDuel, prepareBomb } from "./bomb.js";
+import { renderBomb, stopBombTimer } from "./bomb-ui.js";
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 let db, uid, code, room, unsubscribe, busy = false;
+let serverOffset = null, connected = false;
+const clock = { now: () => Date.now() + (serverOffset || 0), available: () => connected && serverOffset !== null };
 const saved = JSON.parse(localStorage.getItem("entre-letras") || "{}");
 $("name").value = saved.name || "";
 
@@ -58,6 +62,7 @@ function watchRoom(roomCode) {
   }, explainError);
 }
 function showHome() {
+  stopBombTimer();
   if (unsubscribe) unsubscribe();
   unsubscribe = null; code = null; room = null;
   $("room").classList.add("hidden");
@@ -138,6 +143,7 @@ function gallows(count) {
   return `<svg class="gallows" viewBox="0 0 200 190" aria-label="${count} de 6 errores"><line x1="20" y1="175" x2="115" y2="175"/><line x1="55" y1="175" x2="55" y2="15"/><line x1="55" y1="15" x2="140" y2="15"/><line x1="140" y1="15" x2="140" y2="39"/>${parts.slice(0,count).join("")}</svg>`;
 }
 function render() {
+  if (!room.phase.startsWith("bomb-")) stopBombTimer();
   scoreboard();
   $("copy-code").textContent = code;
   $("end").classList.toggle("hidden", room.phase === "ended");
@@ -149,16 +155,30 @@ function render() {
     content.innerHTML = `<div class="panel center">${title}<h2>Esperando a tu compañero<span class="spark">.</span></h2><p>Comparte el código de sala para que se una a la partida.</p><div class="loading">✳ &nbsp;La diversión está por comenzar</div></div>`;
   } else if (room.phase === "choose-game") {
     const host = room.order[0];
-    content.innerHTML = `<div class="panel center"><div class="stage-label">LOS DOS ESTÁN EN LA SALA</div><h2>¿A qué jugamos?</h2><p>${host === uid ? "Elige el juego para comenzar la partida." : `${escapeHTML(room.players[host].name)} está eligiendo el juego.`}</p>${host === uid ? '<div class="game-choices"><button class="game-choice" data-game="hangman"><span>✏️</span><strong>Ahorcado</strong><small>Propón una palabra y adivina la de tu rival.</small></button><button class="game-choice" data-game="discovery"><span>🧪</span><strong>Carrera de descubrimientos</strong><small>Combina elementos y encuentra el objetivo primero.</small></button></div>' : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
+    content.innerHTML = `<div class="panel center"><div class="stage-label">LOS DOS ESTÁN EN LA SALA</div><h2>¿A qué jugamos?</h2><p>${host === uid ? "Elige el juego para comenzar la partida." : `${escapeHTML(room.players[host].name)} está eligiendo el juego.`}</p>${host === uid ? '<div class="game-choices"><button class="game-choice" data-game="hangman"><span>✏️</span><strong>Ahorcado</strong><small>Propón una palabra y adivina la de tu rival.</small></button><button class="game-choice" data-game="discovery"><span>🧪</span><strong>Carrera de descubrimientos</strong><small>Combina elementos y encuentra el objetivo primero.</small></button><button class="game-choice" data-game="bomb"><span>💣</span><strong>Duelo de bombas</strong><small>Desactiva los módulos antes que tu rival.</small></button></div>' : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
     content.querySelectorAll("[data-game]").forEach(button => button.onclick = () => {
       const game = button.dataset.game;
       transact(current => {
         if (current?.phase !== "choose-game" || current.order[0] !== uid) return;
-        if (game === "discovery") { current.game = "discovery"; current.phase = "discovery-setup"; }
+        if (game === "bomb") { current.game = "bomb"; current.phase = "bomb-setup"; }
+        else if (game === "discovery") { current.game = "discovery"; current.phase = "discovery-setup"; }
         else { current.game = "hangman"; current.phase = "category"; }
         return current;
       });
     });
+  } else if (room.phase === "bomb-setup") {
+    const host = room.order[0];
+    content.innerHTML = `<div class="panel center"><div class="stage-label">DUELO DE BOMBAS</div><h2>Elige la dificultad.</h2><p>${host === uid ? "Ambos tendrán los mismos tipos de módulos y configuraciones diferentes." : `${escapeHTML(room.players[host].name)} está eligiendo la dificultad.`}</p>${host === uid ? `<div class="game-choices">${Object.entries(LEVELS).map(([id, level]) => `<button class="game-choice" data-bomb-level="${id}"><strong>${level.label}</strong><small>${level.count} módulos · ${level.seconds / 60} minutos · ${level.maxErrors} errores</small></button>`).join("")}</div>` : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
+    content.querySelectorAll("[data-bomb-level]").forEach(button => button.onclick = () => {
+      const level = button.dataset.bombLevel, modules = createDuel(level);
+      transact(current => {
+        if (current?.phase !== "bomb-setup" || current.order[0] !== uid || !LEVELS[level]) return;
+        prepareBomb(current, level, modules);
+        return current;
+      });
+    });
+  } else if (["bomb-ready", "bomb-playing", "bomb-results"].includes(room.phase)) {
+    renderBomb({ room, uid, content, transact, clock });
   } else if (room.phase === "discovery-setup") {
     const host = room.order[0];
     content.innerHTML = `<div class="panel center"><div class="stage-label">CARRERA DE DESCUBRIMIENTOS</div><h2>Elige la dificultad.</h2><p>${host === uid ? "La dificultad define la profundidad de las cadenas para toda la partida." : `${escapeHTML(room.players[host].name)} está eligiendo la dificultad.`}</p>${host === uid ? `<div class="game-choices">${Object.entries(DIFFICULTIES).map(([id, difficulty]) => `<button class="game-choice" data-difficulty="${id}"><strong>${difficulty.label}</strong><small>${difficulty.description}</small></button>`).join("")}</div>` : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
@@ -250,6 +270,15 @@ if (Object.values(firebaseConfig).some(value => !value || value === "REEMPLAZAR"
   try {
     const app = initializeApp(firebaseConfig);
     db = getDatabase(app);
+    onValue(ref(db, ".info/serverTimeOffset"), snapshot => {
+      const value = snapshot.val();
+      serverOffset = typeof value === "number" ? value : null;
+      if (room?.phase?.startsWith("bomb-")) render();
+    });
+    onValue(ref(db, ".info/connected"), snapshot => {
+      connected = snapshot.val() === true;
+      if (room?.phase?.startsWith("bomb-")) render();
+    });
     const auth = getAuth(app);
     const credential = await signInAnonymously(auth);
     uid = credential.user.uid;

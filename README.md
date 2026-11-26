@@ -12,6 +12,18 @@ Al avanzar a la siguiente ronda se reinicia la colección de cada jugador, pero 
 
 El creador elige el juego al empezar una sala; para cambiar de juego hay que finalizar y crear otra. Como el ahorcado, la carrera está pensada para partidas amistosas: las recetas y los descubrimientos se pueden inspeccionar en el navegador.
 
+## Duelo de bombas
+
+El creador elige Duelo de bombas y la dificultad. Los dos jugadores deben confirmar que están listos: tras una cuenta de preparación de tres segundos, cada uno resuelve sus módulos. Ambos reciben los mismos tipos de módulos, las mismas reglas y el mismo número de pasos, pero con datos diferentes. Cada módulo tiene sus instrucciones en «Cómo funciona». El orden es libre y un error reinicia solo la secuencia del módulo correspondiente.
+
+- **Principiante:** 3 módulos, 8 minutos y 5 errores máximos.
+- **Intermedio:** 4 módulos, 6 minutos y 3 errores máximos.
+- **Experto:** 6 módulos, 5 minutos y 2 errores máximos.
+
+El primero que complete sus módulos gana un punto. Al llegar al límite de errores la bomba individual explota y el rival puede continuar. Si ambas explotan o se agota el tiempo antes de que alguien complete su bomba, nadie gana puntos. Tras cada ronda, ambos confirman para generar nuevas bombas y luego vuelven a confirmar que están listos. Las rondas son ilimitadas.
+
+El temporizador utiliza una hora límite compartida y la estimación de desfase de Firebase (`.info/serverTimeOffset`). La conexión y la latencia pueden afectar la precisión: el ganador es la primera victoria aceptada en la transacción, no necesariamente la primera pulsación física. El reloj y las reglas se ejecutan en el navegador, por lo que esta versión no es resistente a trampas ni garantiza un arbitraje autoritativo. No hay detección automática de abandono; si alguien sale, el otro puede finalizar la partida.
+
 ## Reglas
 
 - El turno de elegir categoría alterna en cada ronda.

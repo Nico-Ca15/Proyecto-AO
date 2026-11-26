@@ -1,0 +1,21 @@
+.bomb-panel{background:#fffefa}
+.bomb-header{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.bomb-header h2{margin-bottom:4px}
+.bomb-clock{background:#26382e;color:#d8ef91;border-radius:9px;padding:15px 22px;font:700 30px monospace;letter-spacing:3px}
+.bomb-overview{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:22px 0}
+.bomb-overview span{background:#f1f5e9;color:#5e7358;padding:10px 14px;border-radius:6px;font-size:12px;font-weight:700}
+.bomb-status{text-align:center;font-size:12px}
+.bomb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.bomb-module{border:1px solid #e0e6da;border-radius:9px;background:#f8faf4;padding:18px}
+.bomb-module.bomb-solved{border-color:#b4d486;background:#f2f9e8}
+.bomb-module-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bomb-module-head span{font-size:9px;color:#8ca187;letter-spacing:.5px;font-weight:700}
+.bomb-display{min-height:48px;background:#e8eee2;border-radius:6px;padding:12px;color:#26382e!important;font-weight:700;font-size:13px}
+.bomb-module details{margin:12px 0;color:#708569;font-size:12px;line-height:1.5}
+.bomb-module summary{cursor:pointer;font-weight:700}
+.bomb-module details p{margin:8px 0!important;font-size:12px}
+.bomb-options{display:flex;flex-wrap:wrap;gap:7px}
+.bomb-options button{background:#fffefa;border:1px solid #dbe5d3;color:#26382e;border-radius:6px;padding:10px 13px;font:700 13px "DM Sans",sans-serif;cursor:pointer}
+.bomb-options button:hover:not(:disabled){background:#d8ef91}
+.bomb-options button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){.bomb-header{align-items:flex-start}.bomb-clock{font-size:23px;padding:12px}.bomb-grid{grid-template-columns:1fr}}
