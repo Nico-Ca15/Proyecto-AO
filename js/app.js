@@ -3,7 +3,7 @@ import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/1
 import { getDatabase, ref, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { CATEGORIES, ALPHABET, normalize, validWord, errors, finished, roundWinner } from "./game.js";
-import { chooseObjective } from "./discovery.js";
+import { chooseObjective, DIFFICULTIES } from "./discovery.js";
 import { startRace, renderRace } from "./discovery-ui.js";
 
 const $ = id => document.getElementById(id);
@@ -151,11 +151,22 @@ function render() {
     const host = room.order[0];
     content.innerHTML = `<div class="panel center"><div class="stage-label">LOS DOS ESTÁN EN LA SALA</div><h2>¿A qué jugamos?</h2><p>${host === uid ? "Elige el juego para comenzar la partida." : `${escapeHTML(room.players[host].name)} está eligiendo el juego.`}</p>${host === uid ? '<div class="game-choices"><button class="game-choice" data-game="hangman"><span>✏️</span><strong>Ahorcado</strong><small>Propón una palabra y adivina la de tu rival.</small></button><button class="game-choice" data-game="discovery"><span>🧪</span><strong>Carrera de descubrimientos</strong><small>Combina elementos y encuentra el objetivo primero.</small></button></div>' : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
     content.querySelectorAll("[data-game]").forEach(button => button.onclick = () => {
-      const game = button.dataset.game, target = chooseObjective(), now = Date.now();
+      const game = button.dataset.game;
       transact(current => {
         if (current?.phase !== "choose-game" || current.order[0] !== uid) return;
-        if (game === "discovery") startRace(current, target, now);
+        if (game === "discovery") { current.game = "discovery"; current.phase = "discovery-setup"; }
         else { current.game = "hangman"; current.phase = "category"; }
+        return current;
+      });
+    });
+  } else if (room.phase === "discovery-setup") {
+    const host = room.order[0];
+    content.innerHTML = `<div class="panel center"><div class="stage-label">CARRERA DE DESCUBRIMIENTOS</div><h2>Elige la dificultad.</h2><p>${host === uid ? "La dificultad define la profundidad de las cadenas para toda la partida." : `${escapeHTML(room.players[host].name)} está eligiendo la dificultad.`}</p>${host === uid ? `<div class="game-choices">${Object.entries(DIFFICULTIES).map(([id, difficulty]) => `<button class="game-choice" data-difficulty="${id}"><strong>${difficulty.label}</strong><small>${difficulty.description}</small></button>`).join("")}</div>` : '<div class="loading">✳ &nbsp;Esperando elección…</div>'}</div>`;
+    content.querySelectorAll("[data-difficulty]").forEach(button => button.onclick = () => {
+      const difficulty = button.dataset.difficulty, target = chooseObjective({}, difficulty), now = Date.now();
+      transact(current => {
+        if (current?.phase !== "discovery-setup" || current.order[0] !== uid || !DIFFICULTIES[difficulty] || !target) return;
+        startRace(current, target, now, difficulty);
         return current;
       });
     });

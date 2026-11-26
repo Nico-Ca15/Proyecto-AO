@@ -1,23 +1,33 @@
-import { STARTERS, combine, chooseObjective, hintFor } from "./discovery.js";
+import { STARTERS, combine, chooseObjective, hintFor, DIFFICULTIES } from "./discovery.js";
 
-let selected = [], search = "", lastRound = null, showHint = false;
+let selected = [], search = "", lastRound = null, hintLevel = 0;
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const base = () => Object.fromEntries(STARTERS.map(item => [item, true]));
 
-export function startRace(room, target, now) {
+export function startRace(room, target, now, difficulty = "experto") {
   room.game = "discovery";
   room.phase = "discovery-playing";
   room.round = 1;
-  room.race = { target, startedAt: now, discoveries: Object.fromEntries(room.order.map(id => [id, base()])), used: { [target]: true } };
+  room.race = { target, difficulty, startedAt: now, discoveries: Object.fromEntries(room.order.map(id => [id, base()])), used: { [target]: true } };
+}
+
+export function nextRaceRound(room, target, now) {
+  const used = room.race.used || {};
+  const difficulty = room.race.difficulty || "experto";
+  used[target] = true;
+  room.round++;
+  room.race = { target, difficulty, used, startedAt: now, discoveries: Object.fromEntries(room.order.map(id => [id, base()])) };
+  room.phase = "discovery-playing";
 }
 
 export function renderRace({ room, uid, content, transact, toast }) {
   const race = room.race, other = room.order.find(id => id !== uid);
   if (lastRound !== `${room.createdAt}:${room.round}`) {
-    selected = []; search = ""; showHint = false;
+    selected = []; search = ""; hintLevel = 0;
     lastRound = `${room.createdAt}:${room.round}`;
   }
-  const title = `<div class="stage-label">CARRERA DE DESCUBRIMIENTOS · RONDA ${room.round}</div>`;
+  const difficulty = race.difficulty || "experto";
+  const title = `<div class="stage-label">CARRERA DE DESCUBRIMIENTOS · ${esc(DIFFICULTIES[difficulty]?.label || "Experto")} · RONDA ${room.round}</div>`;
   if (room.phase === "discovery-playing") {
     const found = race.discoveries?.[uid] || base();
     const surrendered = !!race.surrendered?.[uid];
@@ -31,8 +41,8 @@ export function renderRace({ room, uid, content, transact, toast }) {
       <div class="mix-row"><div class="mix-slot">${esc(selected[0] || "Primer elemento")}</div><span>+</span><div class="mix-slot">${esc(selected[1] || "Segundo elemento")}</div><button id="mix" class="button dark" ${selected.length < 2 || surrendered ? "disabled" : ""}>Combinar →</button><button id="clear-mix" class="text-button">Limpiar</button></div>
       <div class="collection-heading"><div><h3>Tus elementos <span>${list.length}</span></h3><p>Selecciona dos elementos; puedes elegir el mismo dos veces.</p></div><input id="element-search" placeholder="Buscar elemento…" aria-label="Buscar elemento" value="${esc(search)}"></div>
       <div class="element-list">${filtered.map(item => `<button class="element" data-element="${esc(item)}" ${surrendered ? "disabled" : ""}>${esc(item)} <span>＋</span></button>`).join("") || '<p>No hay elementos con ese nombre.</p>'}</div>
-      <div class="race-actions"><button id="hint" class="category">💡 ${showHint ? "Ocultar pista" : "Necesito una pista"}</button><button id="skip" class="category" ${race.skip?.[uid] ? "disabled" : ""}>${race.skip?.[uid] ? "Esperando para saltar…" : race.skip?.[other] ? "Aceptar saltar objetivo" : "Proponer saltar objetivo"}</button><button id="surrender" class="text-button" ${surrendered ? "disabled" : ""}>${surrendered ? "Te rendiste" : "Rendirme"}</button></div>
-      ${showHint ? `<p class="hint-box">${esc(hintFor(race.target))}</p>` : ""}</div>`;
+      <div class="race-actions"><button id="hint" class="category" ${hintLevel >= 3 ? "disabled" : ""}>💡 ${hintLevel >= 3 ? "Todas las pistas reveladas" : `Pista ${hintLevel + 1} / 3`}</button><button id="skip" class="category" ${race.skip?.[uid] ? "disabled" : ""}>${race.skip?.[uid] ? "Esperando para saltar…" : race.skip?.[other] ? "Aceptar saltar objetivo" : "Proponer saltar objetivo"}</button><button id="surrender" class="text-button" ${surrendered ? "disabled" : ""}>${surrendered ? "Te rendiste" : "Rendirme"}</button></div>
+      ${hintLevel ? `<div class="hint-box" aria-live="polite">${Array.from({ length: hintLevel }, (_, index) => `<p><strong>Pista ${index + 1}:</strong> ${esc(hintFor(race.target, index + 1))}</p>`).join("")}</div>` : ""}</div>`;
     const input = document.getElementById("element-search");
     if (searchFocused) { input.focus(); input.setSelectionRange(cursor, cursor); }
     input.oninput = event => { search = event.target.value; renderRace({ room, uid, content, transact, toast }); };
@@ -42,7 +52,7 @@ export function renderRace({ room, uid, content, transact, toast }) {
       renderRace({ room, uid, content, transact, toast });
     });
     document.getElementById("clear-mix").onclick = () => { selected = []; renderRace({ room, uid, content, transact, toast }); };
-    document.getElementById("hint").onclick = () => { showHint = !showHint; renderRace({ room, uid, content, transact, toast }); };
+    document.getElementById("hint").onclick = () => { hintLevel = Math.min(3, hintLevel + 1); renderRace({ room, uid, content, transact, toast }); };
     document.getElementById("mix").onclick = async () => {
       const [a, b] = selected, result = combine(a, b);
       if (!result) { toast("Esta combinación no produce nada. ¡Prueba otra!"); return; }
@@ -96,16 +106,12 @@ export function renderRace({ room, uid, content, transact, toast }) {
       ${race.ready?.[uid] ? '<div class="loading">✳ &nbsp;Esperando al otro jugador…</div>' : '<button id="race-ready" class="button primary">Siguiente ronda <span>→</span></button>'}</div>`;
     const button = document.getElementById("race-ready");
     if (button) button.onclick = () => {
-      const round = room.round, target = chooseObjective(race.used), now = Date.now();
+      const round = room.round, target = chooseObjective(race.used, difficulty), now = Date.now();
       transact(current => {
         if (current?.phase !== "discovery-results" || current.round !== round || current.race.ready?.[uid]) return;
         current.race.ready ||= {}; current.race.ready[uid] = true;
         if (current.order.every(id => current.race.ready[id])) {
-          const used = current.race.used || {};
-          used[target] = true;
-          current.round++;
-          current.race = { target, used, startedAt: now, discoveries: Object.fromEntries(current.order.map(id => [id, base()])) };
-          current.phase = "discovery-playing";
+          nextRaceRound(current, target, now);
         }
         return current;
       });

@@ -4,9 +4,11 @@ Un ahorcado para dos: elijan una categoría, propongan una palabra para el otro 
 
 ## Carrera de descubrimientos
 
-Al entrar el segundo jugador, quien creó la sala elige entre ahorcado y carrera. En la carrera ambos parten de Agua, Fuego, Tierra y Aire y combinan dos elementos para descubrir otros. El primero que encuentre el objetivo gana un punto. Hay más de 200 recetas y objetivos alcanzables de varias etapas; el orden de los ingredientes no importa.
+Al entrar el segundo jugador, quien creó la sala elige entre ahorcado y carrera. En la carrera ambos parten de Agua, Fuego, Tierra y Aire y combinan dos elementos para descubrir otros. El primero que encuentre el objetivo gana un punto. Hay más de 400 recetas y elementos alcanzables, con rutas de naturaleza, evolución humana, civilizaciones, tecnología y fantasía; el orden de los ingredientes no importa. Las recetas simplifican procesos reales para hacerlos jugables y no son una representación científica exacta de la evolución.
 
-Al avanzar a la siguiente ronda se reinicia la colección de cada jugador, pero se conserva el marcador. Hay una pista opcional, rendición individual y una votación para saltar un objetivo sin puntos. Los objetivos no se repiten hasta agotar los disponibles. El tiempo mostrado se calcula con los relojes de los dispositivos y es orientativo.
+El creador elige al empezar una dificultad para toda la partida: **Explorador** (profundidad 5–7), **Experto** (8–10) o **Maratón** (11 o más). La profundidad mide la cadena más larga de una ruta más corta, no el número total de combinaciones; los objetivos más avanzados pueden requerir muchas mezclas. Cada jugador puede revelar hasta tres pistas progresivas: tema y profundidad de un ingrediente, un ingrediente y, finalmente, una receta completa. Las pistas son locales y no restan puntos.
+
+Al avanzar a la siguiente ronda se reinicia la colección de cada jugador, pero se conserva el marcador. Hay rendición individual y una votación para saltar un objetivo sin puntos. Los objetivos no se repiten hasta agotar los disponibles para la dificultad elegida. El tiempo mostrado se calcula con los relojes de los dispositivos y es orientativo. Para evitar incompatibilidades tras una actualización, ambos jugadores deben recargar la página y crear una sala nueva.
 
 El creador elige el juego al empezar una sala; para cambiar de juego hay que finalizar y crear otra. Como el ahorcado, la carrera está pensada para partidas amistosas: las recetas y los descubrimientos se pueden inspeccionar en el navegador.
 
