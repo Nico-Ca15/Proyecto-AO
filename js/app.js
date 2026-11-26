@@ -88,13 +88,24 @@ $("join").onclick = async () => {
   $("join").disabled = true;
   try {
     const result = await runTransaction(ref(db, `rooms/${next}`), current => {
-      if (!current || current.phase !== "waiting" || current.order.length !== 1 || current.players[uid]) return;
-      current.players[uid] = { name, score: 0 };
-      current.order.push(uid);
-      current.phase = "category";
-      return current;
-    }, { applyLocally: false });
-    if (!result.committed) { toast("La sala no existe, está llena o ya comenzó."); return; }
+    // Firebase puede entregar null antes de consultar el estado del servidor.
+    if (current === null) return null;
+    if (
+      current.phase !== "waiting" ||
+      current.order.length !== 1 ||
+      current.players[uid]
+    ) return;
+
+    current.players[uid] = { name, score: 0 };
+    current.order.push(uid);
+    current.phase = "category";
+    return current;
+  }, { applyLocally: false });
+
+  if (!result.committed || !result.snapshot.val()?.players?.[uid]) {
+    toast("La sala no existe, está llena o ya comenzó.");
+    return;
+  }
     persist(name, next); watchRoom(next);
   } catch (error) { explainError(error); }
   finally { $("join").disabled = false; }
